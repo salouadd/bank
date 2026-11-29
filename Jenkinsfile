@@ -57,7 +57,7 @@ pipeline {
                             -e SPRING_DATASOURCE_USERNAME=postgres \
                             -e SPRING_DATASOURCE_PASSWORD=ci-only-password \
                             maven:3.9.9-eclipse-temurin-21-alpine \
-                            ./mvnw --batch-mode --no-transfer-progress clean verify
+                            mvn --batch-mode --no-transfer-progress clean verify
                     """
                 }
             }
@@ -134,9 +134,6 @@ pipeline {
     }
 
     post {
-        always {
-            junit allowEmptyResults: true, testResults: 'target/surefire-reports/*.xml'
-        }
         success {
             echo "Identity Service image: ${env.IDENTITY_DEPLOY_IMAGE ?: env.IDENTITY_COMMIT_IMAGE}"
         }
