@@ -1,0 +1,72 @@
+pipeline {
+    agent { label 'agent-1' }
+
+    parameters {
+        string(name: 'IDENTITY_IMAGE', defaultValue: '', description: 'Image Identity publiée, avec son tag')
+        string(name: 'REGISTRY_URL', defaultValue: '', description: 'Registre Docker (vide pour Docker Hub)')
+        string(name: 'REGISTRY_CREDENTIALS_ID', defaultValue: 'docker-registry', description: 'Credential Jenkins Username/Password du registre')
+        string(name: 'STACK_NAME', defaultValue: 'identity', description: 'Nom de la stack Docker Swarm')
+        string(name: 'GATEWAY_OVERLAY_NETWORK', defaultValue: 'gateway', description: 'Nom du réseau overlay Gateway')
+        string(name: 'IDENTITY_JWT_ACTIVE_KEY_ID', defaultValue: 'neobank-auth-key-1')
+        string(name: 'IDENTITY_JWT_ISSUER', defaultValue: 'identity-service')
+        string(name: 'IDENTITY_JWT_AUDIENCE', defaultValue: 'financial-coach-service')
+        string(name: 'IDENTITY_JWT_PRIVATE_KEY_LOCATION', defaultValue: 'file:/run/secrets/identity_jwt_private_key')
+        string(name: 'IDENTITY_JWT_PUBLIC_KEY_LOCATION', defaultValue: 'file:/run/secrets/identity_jwt_public_key')
+    }
+
+    options {
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Validate image') {
+            steps {
+                script {
+                    if (!params.IDENTITY_IMAGE?.trim()) {
+                        error('IDENTITY_IMAGE est obligatoire.')
+                    }
+                }
+            }
+        }
+
+        stage('Deploy Docker Swarm') {
+            steps {
+                script {
+                    docker.withRegistry(params.REGISTRY_URL, params.REGISTRY_CREDENTIALS_ID) {
+                        withEnv([
+                            "IDENTITY_IMAGE=${params.IDENTITY_IMAGE}",
+                            "STACK_NAME=${params.STACK_NAME}",
+                            "GATEWAY_OVERLAY_NETWORK=${params.GATEWAY_OVERLAY_NETWORK}",
+                            "IDENTITY_JWT_ACTIVE_KEY_ID=${params.IDENTITY_JWT_ACTIVE_KEY_ID}",
+                            "IDENTITY_JWT_ISSUER=${params.IDENTITY_JWT_ISSUER}",
+                            "IDENTITY_JWT_AUDIENCE=${params.IDENTITY_JWT_AUDIENCE}",
+                            "IDENTITY_JWT_PRIVATE_KEY_LOCATION=${params.IDENTITY_JWT_PRIVATE_KEY_LOCATION}",
+                            "IDENTITY_JWT_PUBLIC_KEY_LOCATION=${params.IDENTITY_JWT_PUBLIC_KEY_LOCATION}"
+                        ]) {
+                            sh '''
+                                export POSTGRES_IMAGE="postgres:16-alpine"
+                                export GATEWAY_OVERLAY_NETWORK
+                                export IDENTITY_JWT_ACTIVE_KEY_ID
+                                export IDENTITY_JWT_ISSUER
+                                export IDENTITY_JWT_AUDIENCE
+                                export IDENTITY_JWT_PRIVATE_KEY_LOCATION
+                                export IDENTITY_JWT_PUBLIC_KEY_LOCATION
+                                docker stack deploy --with-registry-auth --compose-file docker-stack.yml "$STACK_NAME"
+                                docker stack services "$STACK_NAME"
+                            '''
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Déploiement terminé pour ${params.IDENTITY_IMAGE}."
+        }
+        failure {
+            echo 'Le déploiement Docker Swarm a échoué.'
+        }
+    }
+}

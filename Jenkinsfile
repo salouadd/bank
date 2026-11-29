@@ -83,7 +83,7 @@ pipeline {
         stage('Push image') {
             when {
                 anyOf {
-                    branch 'main'
+                    expression { env.GIT_BRANCH == 'origin/main' || env.GIT_BRANCH == 'main' }
                     expression { env.TAG_NAME }
                 }
             }
@@ -108,34 +108,35 @@ pipeline {
             }
         }
 
-        stage('Deploy Docker Swarm') {
+        stage('Trigger deployment job') {
             when {
                 allOf {
-                    branch 'main'
-                    expression { params.STACK_NAME?.trim() }
+                    expression { env.GIT_BRANCH == 'origin/main' || env.GIT_BRANCH == 'main' }
                     expression { env.IDENTITY_DEPLOY_IMAGE }
                 }
             }
             steps {
-                sh '''
-                    export POSTGRES_IMAGE="postgres:16-alpine"
-                    export IDENTITY_IMAGE="${IDENTITY_DEPLOY_IMAGE}"
-                    export GATEWAY_OVERLAY_NETWORK="${GATEWAY_OVERLAY_NETWORK}"
-                    export IDENTITY_JWT_ACTIVE_KEY_ID="${IDENTITY_JWT_ACTIVE_KEY_ID}"
-                    export IDENTITY_JWT_ISSUER="${IDENTITY_JWT_ISSUER}"
-                    export IDENTITY_JWT_AUDIENCE="${IDENTITY_JWT_AUDIENCE}"
-                    export IDENTITY_JWT_PRIVATE_KEY_LOCATION="${IDENTITY_JWT_PRIVATE_KEY_LOCATION}"
-                    export IDENTITY_JWT_PUBLIC_KEY_LOCATION="${IDENTITY_JWT_PUBLIC_KEY_LOCATION}"
-                    docker stack deploy --with-registry-auth --compose-file docker-stack.yml "${STACK_NAME}"
-                    docker stack services "${STACK_NAME}"
-                '''
+                build job: 'identity-deploy',
+                    parameters: [
+                        string(name: 'IDENTITY_IMAGE', value: env.IDENTITY_DEPLOY_IMAGE),
+                        string(name: 'REGISTRY_URL', value: params.REGISTRY_URL),
+                        string(name: 'REGISTRY_CREDENTIALS_ID', value: params.REGISTRY_CREDENTIALS_ID),
+                        string(name: 'STACK_NAME', value: params.STACK_NAME),
+                        string(name: 'GATEWAY_OVERLAY_NETWORK', value: params.GATEWAY_OVERLAY_NETWORK),
+                        string(name: 'IDENTITY_JWT_ACTIVE_KEY_ID', value: params.IDENTITY_JWT_ACTIVE_KEY_ID),
+                        string(name: 'IDENTITY_JWT_ISSUER', value: params.IDENTITY_JWT_ISSUER),
+                        string(name: 'IDENTITY_JWT_AUDIENCE', value: params.IDENTITY_JWT_AUDIENCE),
+                        string(name: 'IDENTITY_JWT_PRIVATE_KEY_LOCATION', value: params.IDENTITY_JWT_PRIVATE_KEY_LOCATION),
+                        string(name: 'IDENTITY_JWT_PUBLIC_KEY_LOCATION', value: params.IDENTITY_JWT_PUBLIC_KEY_LOCATION)
+                    ],
+                    wait: true
             }
         }
     }
 
     post {
         success {
-            echo "Identity Service image: ${env.IDENTITY_DEPLOY_IMAGE ?: env.IDENTITY_COMMIT_IMAGE}"
+            echo "Pipeline terminé. Image: ${env.IDENTITY_DEPLOY_IMAGE ?: env.IDENTITY_COMMIT_IMAGE}"
         }
         failure {
             echo 'Le pipeline Identity Service a echoue.'
