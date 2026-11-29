@@ -1,5 +1,5 @@
 pipeline {
-    agent any
+    agent { label 'agent-1' }
 
     parameters {
         string(name: 'REGISTRY_URL', defaultValue: '', description: 'Registre Docker (vide pour Docker Hub)')
