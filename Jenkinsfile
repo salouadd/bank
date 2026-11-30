@@ -52,18 +52,17 @@ pipeline {
                         docker exec ${database} pg_isready -U postgres -d identity_db
 
                         docker run --rm --network ${network} \
-                            --memory=1280m \
-                            --memory-swap=1280m \
+                            --memory=1152m \
+                            --memory-swap=1152m \
                             -v \"${env.WORKSPACE}:/workspace\" \
                             -w /workspace \
-                            -e 'MAVEN_OPTS=-Xms128m -Xmx256m -XX:MaxMetaspaceSize=192m' \
+                            -e 'MAVEN_OPTS=-Xms128m -Xmx640m -XX:MaxMetaspaceSize=256m' \
                             -e SPRING_PROFILES_ACTIVE=test \
                             -e SPRING_DATASOURCE_URL=jdbc:postgresql://${database}:5432/identity_db \
                             -e SPRING_DATASOURCE_USERNAME=postgres \
                             -e SPRING_DATASOURCE_PASSWORD=ci-only-password \
                             maven:3.9.9-eclipse-temurin-21-alpine \
-                            mvn --batch-mode --no-transfer-progress \
-                                -DargLine="-Xms128m -Xmx512m -XX:MaxMetaspaceSize=256m" \
+                            mvn --batch-mode --no-transfer-progress -DforkCount=0 \
                                 clean verify
                     """
                 }
