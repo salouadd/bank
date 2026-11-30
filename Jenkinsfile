@@ -71,6 +71,17 @@ pipeline {
             }
         }
 
+        stage('Dependency scan (Trivy)') {
+            steps {
+                sh """
+                    docker run --rm \
+                        -v "${env.WORKSPACE}:/src" \
+                        aquasec/trivy:0.58.1 fs \
+                        --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src
+                """
+            }
+        }
+
         stage('Build image') {
             steps {
                 script {
